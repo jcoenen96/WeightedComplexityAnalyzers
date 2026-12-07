@@ -138,6 +138,41 @@ public class WeightedComplexityTests
     }
 
     [Fact]
+    public async Task Invalid_option_values_keep_the_defaults()
+    {
+        var d = Assert.Single(
+            await RunAsync(
+                Abc,
+                ("threshold", "-3"),
+                ("first_level_discount", "lots"),
+                ("discount_decay", "-1"),
+                ("max_depth", "deep"),
+                ("divide_by_caller_count", "maybe"),
+                ("callee_scope", "public"),
+                ("report_on", " ")
+            )
+        );
+        Assert.Contains("of 19 (threshold 15)", Message(d));
+    }
+
+    [Fact]
+    public async Task Option_keywords_ignore_case_dashes_and_spaces()
+    {
+        var source = $$"""
+            public class S
+            {
+                public void M(int x) { Helper(x); }
+                private void Helper(int x) { {{Ifs(20)}} }
+            }
+            """;
+
+        var d = Assert.Single(
+            await RunAsync(source, ("report_on", " Entry-Points "), ("threshold", " 9 "))
+        );
+        Assert.Contains("'M'", Message(d));
+    }
+
+    [Fact]
     public async Task Flat_weighting_with_discount_decay_1()
     {
         // weights 0.5, 0.5: A = 10 + 0.5 * (12 + 0.5 * 8) = 18

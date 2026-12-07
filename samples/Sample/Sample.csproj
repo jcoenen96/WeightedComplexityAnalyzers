@@ -4,12 +4,5 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
 
-    <ItemGroup>
-        <!-- Consumes the analyzer straight from the source project (a NuGet package works the same way). -->
-        <ProjectReference
-            Include="..\..\src\WeightedComplexity.Analyzers\WeightedComplexity.Analyzers.csproj"
-            OutputItemType="Analyzer"
-            ReferenceOutputAssembly="false"
-        />
-    </ItemGroup>
+    <!-- The CCX001 analyzer is added to every project by Directory.Build.props. -->
 </Project>

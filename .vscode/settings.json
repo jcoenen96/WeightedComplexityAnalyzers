@@ -1,22 +1,31 @@
 {
     "cSpell.words": [
+        "buildtransitive",
         "callee",
         "callees",
         "combinators",
+        "contentfiles",
+        "csdevkit",
         "csharpier",
         "csharpierignore",
         "csharpierrc",
+        "davidanson",
         "devcontainer",
         "devcontainers",
+        "Dogfooding",
+        "dotnettools",
         "editorconfig",
         "gitversion",
         "globalconfig",
+        "netstandard",
         "nupkg",
         "reimplementation",
         "Roslyn",
         "semver",
+        "sonarlint",
         "SonarQube",
         "sonarscanner",
+        "Unparenthesize",
         "xunit"
     ],
     "[csharp]": {
@@ -26,5 +35,10 @@
     "[xml]": {
         "editor.defaultFormatter": "csharpier.csharpier-vscode",
         "editor.formatOnSave": true
-    }
+    },
+    "cSpell.ignorePaths": [
+        "**/bin/**",
+        "**/obj/**",
+        "artifacts/**"
+    ]
 }

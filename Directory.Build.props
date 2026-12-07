@@ -9,4 +9,17 @@
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
     </ItemGroup>
+
+    <!--
+        Dogfooding: every project is checked by CCX001, built straight from source.
+        The analyzer project can't load itself while it is being compiled, so its own
+        source is checked by WeightedComplexity.Analyzers.SelfAnalysis instead.
+    -->
+    <ItemGroup Condition="'$(MSBuildProjectName)' != 'WeightedComplexity.Analyzers'">
+        <ProjectReference
+            Include="$(MSBuildThisFileDirectory)src\WeightedComplexity.Analyzers\WeightedComplexity.Analyzers.csproj"
+            OutputItemType="Analyzer"
+            ReferenceOutputAssembly="false"
+        />
+    </ItemGroup>
 </Project>

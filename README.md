@@ -136,6 +136,15 @@ To see the calculated version:
 dotnet gitversion
 ```
 
+### Self-analysis
+
+The analyzer checks its own code. `Directory.Build.props` attaches CCX001,
+built straight from source, to every project in the solution. A project can't
+load itself as an analyzer while it is being compiled, so
+`src/WeightedComplexity.Analyzers.SelfAnalysis` compiles the analyzer's source
+a second time with CCX001 attached. A normal `dotnet build` of the solution
+runs the check; nothing from that project is shipped.
+
 ### Dev container
 
 `.devcontainer/devcontainer.json` opens the project in a container with the
@@ -150,8 +159,10 @@ VS Code extensions. In VS Code, run **Dev Containers: Reopen in Container**.
   per-class call graph, weighting, diagnostic
 * `src/WeightedComplexity.Analyzers/WeightedComplexityOptions.cs`:
   `.editorconfig` options
+* `src/WeightedComplexity.Analyzers.SelfAnalysis`: runs CCX001 on the
+  analyzer's own source
 * `tests/`: xUnit tests (Sonar examples, weighting and options)
-* `samples/Sample`: a project that consumes the analyzer with a full
+* `samples/Sample`: a sample class that CCX001 flags, with a full
   `.editorconfig`
 
 ## Known limits

@@ -75,106 +75,84 @@ internal sealed class WeightedComplexityOptions
         return Clamp01(1d - discount);
     }
 
+    /// <summary>Reads every setting; missing or invalid values keep their default.</summary>
     public static WeightedComplexityOptions Read(AnalyzerConfigOptions options)
     {
-        var result = new WeightedComplexityOptions();
-
-        if (
-            TryGet(options, "threshold", out var text)
-            && int.TryParse(
-                text,
-                NumberStyles.Integer,
-                CultureInfo.InvariantCulture,
-                out var threshold
-            )
-            && threshold >= 0
-        )
+        var defaults = Default;
+        return new WeightedComplexityOptions
         {
-            result.Threshold = threshold;
-        }
-
-        if (
-            TryGet(options, "first_level_discount", out text)
-            && TryParseDouble(text, out var discount)
-        )
-        {
-            result.FirstLevelDiscount = Clamp01(discount);
-        }
-
-        if (
-            TryGet(options, "discount_decay", out text)
-            && TryParseDouble(text, out var decay)
-            && decay >= 0
-        )
-        {
-            result.DiscountDecay = decay;
-        }
-
-        if (TryGet(options, "max_depth", out text))
-        {
-            if (Normalize(text) == "all")
-            {
-                result.MaxDepth = Unlimited;
-            }
-            else if (
-                int.TryParse(
-                    text,
-                    NumberStyles.Integer,
-                    CultureInfo.InvariantCulture,
-                    out var depth
-                )
-                && depth >= 0
-            )
-            {
-                result.MaxDepth = depth;
-            }
-        }
-
-        if (
-            TryGet(options, "divide_by_caller_count", out text)
-            && bool.TryParse(text, out var divide)
-        )
-        {
-            result.DivideByCallerCount = divide;
-        }
-
-        if (TryGet(options, "callee_scope", out text))
-        {
-            result.CalleeScope = Normalize(text) switch
-            {
-                "all" => CalleeScope.All,
-                "private" => CalleeScope.Private,
-                _ => result.CalleeScope,
-            };
-        }
-
-        if (TryGet(options, "report_on", out text))
-        {
-            result.ReportOn = Normalize(text) switch
-            {
-                "all" => ReportOn.All,
-                "entry_points" => ReportOn.EntryPoints,
-                _ => result.ReportOn,
-            };
-        }
-
-        return result;
+            Threshold = ReadNonNegativeInt(options, "threshold") ?? defaults.Threshold,
+            FirstLevelDiscount = Clamp01(
+                ReadDouble(options, "first_level_discount") ?? defaults.FirstLevelDiscount
+            ),
+            DiscountDecay = ReadNonNegativeDouble(options, "discount_decay")
+                ?? defaults.DiscountDecay,
+            MaxDepth = ReadMaxDepth(options) ?? defaults.MaxDepth,
+            DivideByCallerCount = ReadBool(options, "divide_by_caller_count")
+                ?? defaults.DivideByCallerCount,
+            CalleeScope = ParseCalleeScope(ReadKeyword(options, "callee_scope"))
+                ?? defaults.CalleeScope,
+            ReportOn = ParseReportOn(ReadKeyword(options, "report_on")) ?? defaults.ReportOn,
+        };
     }
 
-    private static bool TryGet(AnalyzerConfigOptions options, string key, out string value)
-    {
-        if (options.TryGetValue(Prefix + key, out var raw) && raw is not null)
+    private static int? ReadMaxDepth(AnalyzerConfigOptions options) =>
+        ReadKeyword(options, "max_depth") == "all"
+            ? Unlimited
+            : ReadNonNegativeInt(options, "max_depth");
+
+    private static CalleeScope? ParseCalleeScope(string? keyword) =>
+        keyword switch
         {
-            value = raw.Trim();
-            return value.Length > 0;
-        }
+            "all" => CalleeScope.All,
+            "private" => CalleeScope.Private,
+            _ => null,
+        };
 
-        value = string.Empty;
-        return false;
-    }
+    private static ReportOn? ParseReportOn(string? keyword) =>
+        keyword switch
+        {
+            "all" => ReportOn.All,
+            "entry_points" => ReportOn.EntryPoints,
+            _ => null,
+        };
 
-    private static bool TryParseDouble(string text, out double value) =>
-        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+    private static int? ReadNonNegativeInt(AnalyzerConfigOptions options, string key) =>
+        int.TryParse(
+            ReadText(options, key),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out var value
+        )
+        && value >= 0
+            ? value
+            : null;
+
+    private static double? ReadDouble(AnalyzerConfigOptions options, string key) =>
+        double.TryParse(
+            ReadText(options, key),
+            NumberStyles.Float,
+            CultureInfo.InvariantCulture,
+            out var value
+        )
+            ? value
+            : null;
+
+    private static double? ReadNonNegativeDouble(AnalyzerConfigOptions options, string key) =>
+        ReadDouble(options, key) is { } value && value >= 0 ? value : null;
+
+    private static bool? ReadBool(AnalyzerConfigOptions options, string key) =>
+        bool.TryParse(ReadText(options, key), out var value) ? value : null;
+
+    /// <summary>The value lower-cased with '-' as '_', so "Entry-Points" matches "entry_points".</summary>
+    private static string? ReadKeyword(AnalyzerConfigOptions options, string key) =>
+        ReadText(options, key) is { } text ? Normalize(text) : null;
+
+    /// <summary>The trimmed value, or null when the key is missing or empty.</summary>
+    private static string? ReadText(AnalyzerConfigOptions options, string key) =>
+        options.TryGetValue(Prefix + key, out var raw) && !string.IsNullOrWhiteSpace(raw)
+            ? raw.Trim()
+            : null;
 
     private static string Normalize(string text) =>
         text.Trim().ToLowerInvariant().Replace('-', '_');
