@@ -216,61 +216,105 @@ public sealed class WeightedCognitiveComplexityAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var tree = type.DeclaringSyntaxReferences.FirstOrDefault()?.SyntaxTree;
-        var options = tree is null
-            ? WeightedComplexityOptions.Default
-            : WeightedComplexityOptions.Read(
-                context.Options.AnalyzerConfigOptionsProvider.GetOptions(tree)
-            );
-
-        // Only edges that stay inside the analyzed type and match the configured scope.
-        var graph = new Dictionary<IMethodSymbol, ImmutableArray<IMethodSymbol>>(
-            SymbolEqualityComparer.Default
-        );
-        foreach (var m in methods.Values)
-        {
-            graph[m.Symbol] = m
-                .Callees.Where(c => methods.ContainsKey(c) && InScope(c, options))
-                .ToImmutableArray();
-        }
-
-        var callerCount = new Dictionary<IMethodSymbol, int>(SymbolEqualityComparer.Default);
-        foreach (var callee in graph.Values.SelectMany(c => c))
-        {
-            callerCount[callee] = callerCount.TryGetValue(callee, out var n) ? n + 1 : 1;
-        }
-
+        var options = ReadOptions(context, type);
+        var graph = BuildCallGraph(methods, options);
+        var callerCount = CountCallers(graph);
         var calculator = new WeightedComplexityCalculator(methods, graph, callerCount, options);
 
         foreach (var method in methods.Values)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
-
-            var isCalledInternally = callerCount.ContainsKey(method.Symbol);
-            var isEntryPoint =
-                method.Symbol.DeclaredAccessibility != Accessibility.Private || !isCalledInternally;
-            if (options.ReportOn == ReportOn.EntryPoints && !isEntryPoint)
+            if (ShouldCheck(method.Symbol, callerCount, options))
             {
-                continue;
+                ReportIfTooComplex(context, calculator, method, options);
             }
-
-            var result = calculator.Evaluate(method.Symbol);
-            if (result.Total <= options.Threshold)
-            {
-                continue;
-            }
-
-            context.ReportDiagnostic(
-                Diagnostic.Create(
-                    Rule,
-                    method.Location,
-                    DisplayName(method.Symbol),
-                    Format(result.Total),
-                    options.Threshold,
-                    result.Breakdown
-                )
-            );
         }
+    }
+
+    /// <summary>Settings from the .editorconfig of the first file that declares the type.</summary>
+    private static WeightedComplexityOptions ReadOptions(
+        SymbolAnalysisContext context,
+        INamedTypeSymbol type
+    )
+    {
+        var tree = type.DeclaringSyntaxReferences.FirstOrDefault()?.SyntaxTree;
+        return tree is null
+            ? WeightedComplexityOptions.Default
+            : WeightedComplexityOptions.Read(
+                context.Options.AnalyzerConfigOptionsProvider.GetOptions(tree)
+            );
+    }
+
+    /// <summary>Only edges that stay inside the analyzed type and match the configured scope.</summary>
+    private static Dictionary<IMethodSymbol, ImmutableArray<IMethodSymbol>> BuildCallGraph(
+        ConcurrentDictionary<IMethodSymbol, MethodData> methods,
+        WeightedComplexityOptions options
+    )
+    {
+        var graph = new Dictionary<IMethodSymbol, ImmutableArray<IMethodSymbol>>(
+            SymbolEqualityComparer.Default
+        );
+        foreach (var method in methods.Values)
+        {
+            graph[method.Symbol] = method
+                .Callees.Where(c => methods.ContainsKey(c) && InScope(c, options))
+                .ToImmutableArray();
+        }
+
+        return graph;
+    }
+
+    /// <summary>For every called method: how many methods of the type call it.</summary>
+    private static Dictionary<IMethodSymbol, int> CountCallers(
+        Dictionary<IMethodSymbol, ImmutableArray<IMethodSymbol>> graph
+    )
+    {
+        var callerCount = new Dictionary<IMethodSymbol, int>(SymbolEqualityComparer.Default);
+        foreach (var callee in graph.Values.SelectMany(c => c))
+        {
+            callerCount.TryGetValue(callee, out var count);
+            callerCount[callee] = count + 1;
+        }
+
+        return callerCount;
+    }
+
+    /// <summary>
+    /// With report_on = entry_points: non-private methods, and private methods nothing in the
+    /// type calls. A called private helper is reported through its caller instead.
+    /// </summary>
+    private static bool ShouldCheck(
+        IMethodSymbol method,
+        Dictionary<IMethodSymbol, int> callerCount,
+        WeightedComplexityOptions options
+    ) =>
+        options.ReportOn == ReportOn.All
+        || method.DeclaredAccessibility != Accessibility.Private
+        || !callerCount.ContainsKey(method);
+
+    private static void ReportIfTooComplex(
+        SymbolAnalysisContext context,
+        WeightedComplexityCalculator calculator,
+        MethodData method,
+        WeightedComplexityOptions options
+    )
+    {
+        var (total, breakdown) = calculator.Evaluate(method.Symbol);
+        if (total <= options.Threshold)
+        {
+            return;
+        }
+
+        context.ReportDiagnostic(
+            Diagnostic.Create(
+                Rule,
+                method.Location,
+                DisplayName(method.Symbol),
+                Format(total),
+                options.Threshold,
+                breakdown
+            )
+        );
     }
 
     private static bool InScope(IMethodSymbol method, WeightedComplexityOptions options) =>
