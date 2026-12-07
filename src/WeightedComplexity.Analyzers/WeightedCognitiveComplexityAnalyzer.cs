@@ -81,10 +81,12 @@ public sealed class WeightedCognitiveComplexityAnalyzer : DiagnosticAnalyzer
         ConcurrentDictionary<IMethodSymbol, MethodData> methods
     )
     {
-        if (!TryGetBody(context, out var symbol, out var body, out var location))
+        if (GetDeclaredBody(context) is not { } declared)
         {
             return;
         }
+
+        var symbol = declared.Symbol;
 
         // Syntax actions of a symbol-start context can also see nested types: keep only our own members.
         if (
@@ -98,7 +100,7 @@ public sealed class WeightedCognitiveComplexityAnalyzer : DiagnosticAnalyzer
         }
 
         var walker = CognitiveComplexityWalker.Run(
-            body,
+            declared.Body,
             context.SemanticModel,
             symbol,
             context.CancellationToken
@@ -115,87 +117,91 @@ public sealed class WeightedCognitiveComplexityAnalyzer : DiagnosticAnalyzer
             .ToImmutableArray();
 
         var key = CognitiveComplexityWalker.Normalize(symbol);
-        methods[key] = new MethodData(key, walker.Complexity, callees, location);
+        methods[key] = new MethodData(key, walker.Complexity, callees, declared.Location);
     }
 
-    private static bool TryGetBody(
-        SyntaxNodeAnalysisContext context,
-        out IMethodSymbol symbol,
-        out SyntaxNode? body,
-        out Location location
-    )
-    {
-        symbol = null!;
-        body = null;
-        location = Location.None;
-        var model = context.SemanticModel;
-        var ct = context.CancellationToken;
-
-        switch (context.Node)
+    /// <summary>The symbol, code and report location of a declaration, or null when it has no code.</summary>
+    private static DeclaredMethodBody? GetDeclaredBody(SyntaxNodeAnalysisContext context) =>
+        context.Node switch
         {
-            case BaseMethodDeclarationSyntax method:
-                if (method.Body is null && method.ExpressionBody is null)
-                {
-                    return false; // abstract, extern, partial definition, interface member
-                }
+            BaseMethodDeclarationSyntax method => FromMethod(method, context),
+            AccessorDeclarationSyntax accessor => FromAccessor(accessor, context),
+            BasePropertyDeclarationSyntax property => FromExpressionBodiedProperty(
+                property,
+                context
+            ),
+            _ => null,
+        };
 
-                symbol = model.GetDeclaredSymbol(method, ct)!;
-                body = (SyntaxNode?)method.Body ?? method.ExpressionBody;
-                location = method switch
-                {
-                    MethodDeclarationSyntax m => m.Identifier.GetLocation(),
-                    ConstructorDeclarationSyntax c => c.Identifier.GetLocation(),
-                    DestructorDeclarationSyntax d => d.Identifier.GetLocation(),
-                    OperatorDeclarationSyntax o => o.OperatorToken.GetLocation(),
-                    ConversionOperatorDeclarationSyntax c => c.Type.GetLocation(),
-                    _ => method.GetLocation(),
-                };
-                break;
+    /// <summary>Methods, constructors, destructors and operators; null for abstract, extern and partial definitions.</summary>
+    private static DeclaredMethodBody? FromMethod(
+        BaseMethodDeclarationSyntax method,
+        SyntaxNodeAnalysisContext context
+    ) =>
+        Create(
+            context.SemanticModel.GetDeclaredSymbol(method, context.CancellationToken),
+            (SyntaxNode?)method.Body ?? method.ExpressionBody,
+            NameLocation(method)
+        );
 
-            case AccessorDeclarationSyntax accessor:
-                if (accessor.Body is null && accessor.ExpressionBody is null)
-                {
-                    return false; // auto-property
-                }
+    /// <summary>get / set / init / add / remove with code; null for auto-properties.</summary>
+    private static DeclaredMethodBody? FromAccessor(
+        AccessorDeclarationSyntax accessor,
+        SyntaxNodeAnalysisContext context
+    ) =>
+        Create(
+            context.SemanticModel.GetDeclaredSymbol(accessor, context.CancellationToken),
+            (SyntaxNode?)accessor.Body ?? accessor.ExpressionBody,
+            accessor.Keyword.GetLocation()
+        );
 
-                symbol = model.GetDeclaredSymbol(accessor, ct)!;
-                body = (SyntaxNode?)accessor.Body ?? accessor.ExpressionBody;
-                location = accessor.Keyword.GetLocation();
-                break;
+    /// <summary>Only "int X => expr;" style: accessors with bodies are visited on their own.</summary>
+    private static DeclaredMethodBody? FromExpressionBodiedProperty(
+        BasePropertyDeclarationSyntax property,
+        SyntaxNodeAnalysisContext context
+    ) =>
+        context.SemanticModel.GetDeclaredSymbol(property, context.CancellationToken)
+            is IPropertySymbol { GetMethod: { } getter }
+            ? Create(getter, ExpressionBody(property), NameLocation(property))
+            : null;
 
-            case BasePropertyDeclarationSyntax property:
-                // Only "int X => expr;" style: accessors with bodies are visited on their own.
-                var arrow = property switch
-                {
-                    PropertyDeclarationSyntax p => p.ExpressionBody,
-                    IndexerDeclarationSyntax i => i.ExpressionBody,
-                    _ => null,
-                };
-                if (
-                    arrow is null
-                    || model.GetDeclaredSymbol(property, ct)
-                        is not IPropertySymbol { GetMethod: { } getter }
-                )
-                {
-                    return false;
-                }
+    private static DeclaredMethodBody? Create(
+        IMethodSymbol? symbol,
+        SyntaxNode? body,
+        Location location
+    ) =>
+        symbol is not null && body is not null
+            ? new DeclaredMethodBody(symbol, body, location)
+            : null;
 
-                symbol = getter;
-                body = arrow;
-                location = property switch
-                {
-                    PropertyDeclarationSyntax p => p.Identifier.GetLocation(),
-                    IndexerDeclarationSyntax i => i.ThisKeyword.GetLocation(),
-                    _ => property.GetLocation(),
-                };
-                break;
+    private static ArrowExpressionClauseSyntax? ExpressionBody(
+        BasePropertyDeclarationSyntax property
+    ) =>
+        property switch
+        {
+            PropertyDeclarationSyntax p => p.ExpressionBody,
+            IndexerDeclarationSyntax i => i.ExpressionBody,
+            _ => null,
+        };
 
-            default:
-                return false;
-        }
+    private static Location NameLocation(BaseMethodDeclarationSyntax method) =>
+        method switch
+        {
+            MethodDeclarationSyntax m => m.Identifier.GetLocation(),
+            ConstructorDeclarationSyntax c => c.Identifier.GetLocation(),
+            DestructorDeclarationSyntax d => d.Identifier.GetLocation(),
+            OperatorDeclarationSyntax o => o.OperatorToken.GetLocation(),
+            ConversionOperatorDeclarationSyntax c => c.Type.GetLocation(),
+            _ => method.GetLocation(),
+        };
 
-        return symbol is not null;
-    }
+    private static Location NameLocation(BasePropertyDeclarationSyntax property) =>
+        property switch
+        {
+            PropertyDeclarationSyntax p => p.Identifier.GetLocation(),
+            IndexerDeclarationSyntax i => i.ThisKeyword.GetLocation(),
+            _ => property.GetLocation(),
+        };
 
     // ------------------------------------------------------------------ reporting
 
