@@ -1,0 +1,4 @@
+# Version is calculated from git history: tags (v1.2.3), branches and commit messages
+# (+semver: major|minor|patch|none). See https://gitversion.net/docs/reference/configuration
+workflow: GitHubFlow/v1
+next-version: 0.1.0

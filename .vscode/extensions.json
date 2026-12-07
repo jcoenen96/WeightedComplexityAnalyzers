@@ -1,0 +1,9 @@
+{
+    "recommendations": [
+        "csharpier.csharpier-vscode",
+        "SonarSource.sonarlint-vscode",
+        "davidanson.vscode-markdownlint",
+        "streetsidesoftware.code-spell-checker",
+        "ms-vscode-remote.remote-containers"
+    ]
+}

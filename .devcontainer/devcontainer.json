@@ -1,0 +1,16 @@
+{
+    "name": "WeightedComplexity",
+    "image": "mcr.microsoft.com/devcontainers/dotnet:10.0",
+    "postCreateCommand": "dotnet tool restore && dotnet restore",
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-dotnettools.csdevkit",
+                "csharpier.csharpier-vscode",
+                "SonarSource.sonarlint-vscode",
+                "davidanson.vscode-markdownlint",
+                "streetsidesoftware.code-spell-checker"
+            ]
+        }
+    }
+}

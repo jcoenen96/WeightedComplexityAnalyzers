@@ -1,0 +1,29 @@
+root = true
+
+[*.cs]
+# ---- CCX001: weighted cognitive complexity ----
+# Severity (none | suggestion | warning | error)
+dotnet_diagnostic.CCX001.severity = warning
+# or for the whole category:
+# dotnet_analyzer_diagnostic.category-WeightedComplexity.severity = warning
+
+# Raise an issue when the weighted complexity is above this value (SonarQube S3776 default: 15)
+dotnet_analyzer_diagnostic.category-WeightedComplexity.threshold = 15
+
+# A directly called helper counts for (1 - 0.5) = 50 %
+dotnet_analyzer_diagnostic.category-WeightedComplexity.first_level_discount = 0.5
+
+# The discount is multiplied by this per extra level: 50 %, 75 %, 87.5 % ...  (1 = flat 50 % everywhere)
+dotnet_analyzer_diagnostic.category-WeightedComplexity.discount_decay = 0.5
+
+# How deep calls are followed: a number, or "all" to take every call within the class into account
+dotnet_analyzer_diagnostic.category-WeightedComplexity.max_depth = 10
+
+# A helper called by N methods of the class counts 1/N for each of them
+dotnet_analyzer_diagnostic.category-WeightedComplexity.divide_by_caller_count = true
+
+# private = follow only private methods of the same class ; all = every method of the same class
+dotnet_analyzer_diagnostic.category-WeightedComplexity.callee_scope = private
+
+# entry_points = non-private methods and uncalled private ones ; all = every method
+dotnet_analyzer_diagnostic.category-WeightedComplexity.report_on = entry_points

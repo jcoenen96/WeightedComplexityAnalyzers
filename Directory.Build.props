@@ -1,0 +1,12 @@
+<Project>
+    <!-- SonarQube rules (including S3776 Cognitive Complexity) in every build and in the IDE. -->
+    <ItemGroup>
+        <PackageReference
+            Include="SonarAnalyzer.CSharp"
+            Version="10.38.0.16364"
+            PrivateAssets="all"
+        >
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+    </ItemGroup>
+</Project>

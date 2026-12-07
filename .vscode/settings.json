@@ -1,0 +1,30 @@
+{
+    "cSpell.words": [
+        "callee",
+        "callees",
+        "combinators",
+        "csharpier",
+        "csharpierignore",
+        "csharpierrc",
+        "devcontainer",
+        "devcontainers",
+        "editorconfig",
+        "gitversion",
+        "globalconfig",
+        "nupkg",
+        "reimplementation",
+        "Roslyn",
+        "semver",
+        "SonarQube",
+        "sonarscanner",
+        "xunit"
+    ],
+    "[csharp]": {
+        "editor.defaultFormatter": "csharpier.csharpier-vscode",
+        "editor.formatOnSave": true
+    },
+    "[xml]": {
+        "editor.defaultFormatter": "csharpier.csharpier-vscode",
+        "editor.formatOnSave": true
+    }
+}
