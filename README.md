@@ -147,6 +147,19 @@ dotnet csharpier check .
 In VS Code, install the recommended CSharpier extension: C# and XML files are
 then formatted on save.
 
+A git **pre-commit hook** ([Husky.Net](https://alirezanet.github.io/Husky.Net/))
+formats the staged C# and XML files with CSharpier and stages the result, so
+every commit is formatted. The hooks are in `.husky`, and the task is in
+`.husky/task-runner.json`. They are installed automatically on the first
+`dotnet build`, or by hand with:
+
+```powershell
+dotnet husky install
+```
+
+Set the environment variable `HUSKY=0` to skip the install, for example on a
+build server.
+
 ### SonarQube
 
 `Directory.Build.props` adds the `SonarAnalyzer.CSharp` package to every
@@ -190,8 +203,8 @@ so every method stays at or under the threshold.
 ### Dev container
 
 `.devcontainer/devcontainer.json` opens the project in a container with the
-.NET 10 SDK, restores the tools and packages, and installs the recommended
-VS Code extensions. In VS Code, run **Dev Containers: Reopen in Container**.
+.NET 10 SDK, restores the tools and packages, installs the git hooks and the
+recommended VS Code extensions. In VS Code, run **Dev Containers: Reopen in Container**.
 
 ## Layout
 

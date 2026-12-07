@@ -1,5 +1,6 @@
 {
     "cSpell.words": [
+        "alirezanet",
         "buildtransitive",
         "callee",
         "callees",
@@ -17,11 +18,13 @@
         "editorconfig",
         "gitversion",
         "globalconfig",
+        "husky",
         "netstandard",
         "nupkg",
         "reimplementation",
         "Roslyn",
         "semver",
+        "slnx",
         "sonarlint",
         "SonarQube",
         "sonarscanner",

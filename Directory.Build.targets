@@ -1,0 +1,37 @@
+<Project>
+    <!--
+        Installs the git hooks in .husky (CSharpier on every commit) when the solution is
+        built. Runs once, from one project, and only again when dotnet-tools.json changes.
+        Set HUSKY=0 to skip it, for example on a build server.
+    -->
+    <PropertyGroup>
+        <HuskyRoot>$(MSBuildThisFileDirectory)</HuskyRoot>
+    </PropertyGroup>
+    <Target
+        Name="Husky"
+        BeforeTargets="Build"
+        Condition="'$(HUSKY)' != 0 and '$(MSBuildProjectName)' == 'WeightedComplexity.Analyzers'"
+        Inputs="$(HuskyRoot)dotnet-tools.json"
+        Outputs="$(HuskyRoot).husky/_/install.stamp"
+    >
+        <Exec
+            Command="dotnet tool restore"
+            StandardOutputImportance="Low"
+            StandardErrorImportance="High"
+        />
+        <Exec
+            Command="dotnet husky install"
+            StandardOutputImportance="Low"
+            StandardErrorImportance="High"
+            WorkingDirectory="$(HuskyRoot)"
+        />
+        <Touch
+            Files="$(HuskyRoot).husky/_/install.stamp"
+            AlwaysCreate="true"
+            Condition="Exists('$(HuskyRoot).husky/_')"
+        />
+        <ItemGroup>
+            <FileWrites Include="$(HuskyRoot).husky/_/install.stamp" />
+        </ItemGroup>
+    </Target>
+</Project>

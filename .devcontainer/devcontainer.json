@@ -1,7 +1,7 @@
 {
     "name": "WeightedComplexity",
     "image": "mcr.microsoft.com/devcontainers/dotnet:10.0",
-    "postCreateCommand": "dotnet tool restore && dotnet restore",
+    "postCreateCommand": "dotnet tool restore && dotnet husky install && dotnet restore",
     "customizations": {
         "vscode": {
             "extensions": [
