@@ -40,6 +40,11 @@ analyzer pushes towards. A method that delegates to well-named services in the
 right layers scores low. A method that only hides its logic in private
 helpers does not.
 
+Using service and repository layers is of course not mandatory: the analyzer
+doesn't know or check any particular architecture. What it does push towards
+is spreading logic over multiple small classes instead of one large one,
+however you choose to organize those classes.
+
 ## The formula
 
 ```text
