@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -87,23 +86,4 @@ internal static class AnalyzerHarness
     /// <summary>A statement list with exactly <paramref name="count"/> flat ifs (complexity = count).</summary>
     public static string Ifs(int count) =>
         string.Concat(Enumerable.Range(0, count).Select(i => $"if (x == {i}) {{ x++; }}\n"));
-
-    private sealed class TestOptions(IReadOnlyDictionary<string, string> values)
-        : AnalyzerConfigOptions
-    {
-        public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value) =>
-            values.TryGetValue(key, out value);
-    }
-
-    private sealed class TestOptionsProvider(IReadOnlyDictionary<string, string> values)
-        : AnalyzerConfigOptionsProvider
-    {
-        private readonly TestOptions _options = new(values);
-
-        public override AnalyzerConfigOptions GlobalOptions => _options;
-
-        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => _options;
-
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => _options;
-    }
 }

@@ -156,7 +156,9 @@ VS Code extensions. In VS Code, run **Dev Containers: Reopen in Container**.
 * `src/WeightedComplexity.Analyzers/CognitiveComplexityWalker.cs`:
   Sonar-style own complexity and call collection
 * `src/WeightedComplexity.Analyzers/WeightedCognitiveComplexityAnalyzer.cs`:
-  per-class call graph, weighting, diagnostic
+  collects each class's methods and call graph, reports the diagnostic
+* `src/WeightedComplexity.Analyzers/WeightedComplexityCalculator.cs`:
+  the weighting formula
 * `src/WeightedComplexity.Analyzers/WeightedComplexityOptions.cs`:
   `.editorconfig` options
 * `src/WeightedComplexity.Analyzers.SelfAnalysis`: runs CCX001 on the

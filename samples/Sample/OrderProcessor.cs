@@ -2,8 +2,6 @@ using System;
 
 namespace Sample;
 
-public record Order(string Country, decimal Amount, bool IsVip, string[] Lines);
-
 /// <summary>
 /// Every method here passes SonarQube S3776 (max 15), but the logic of Process was only
 /// chopped into private helpers. CCX001 still flags Process.

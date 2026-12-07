@@ -4,24 +4,6 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace WeightedComplexity.Analyzers;
 
-internal enum CalleeScope
-{
-    /// <summary>Only private methods of the same type are followed (the "extract method" pattern).</summary>
-    Private,
-
-    /// <summary>Every method declared in the same type is followed.</summary>
-    All,
-}
-
-internal enum ReportOn
-{
-    /// <summary>Non-private methods, and private methods nobody in the type calls.</summary>
-    EntryPoints,
-
-    /// <summary>Every method that exceeds the threshold.</summary>
-    All,
-}
-
 /// <summary>
 /// Settings read from .editorconfig / .globalconfig. All keys start with
 /// <c>dotnet_analyzer_diagnostic.category-WeightedComplexity.</c>.
