@@ -11,6 +11,35 @@ warning CCX001: 'Process' has a weighted cognitive complexity of 15.25
                 + ApplyDiscounts 4.75 (9.5 x0.5)
 ```
 
+## Why this analyzer exists
+
+The goal is to cut large pieces of code into smaller pieces that each do one
+thing and can be **unit tested** on their own.
+
+SonarQube's complexity rule looks at one method at a time. The quick way to
+silence it is to move part of the method into a private method of the same
+class. The warning disappears, but nothing got simpler: the logic still lives
+in the same class, still runs as one unit, and the private method still can't
+be tested without going through the public one. The complexity was cut up,
+not reduced.
+
+CCX001 keeps counting that moved code, so the quick fix no longer works. What
+does lower the score is moving logic **out of the class**, to where it
+belongs:
+
+* **Into the right layer.** Data access goes to a repository, business rules
+  to a service, mapping and validation to their own classes. Each of those
+  can be unit tested in isolation, with the other layers mocked.
+* **Behind a facade service.** When a service coordinates many steps, a
+  facade can orchestrate a few focused services instead of doing all the work
+  itself. The facade stays simple, and each service behind it is small and
+  easy to test.
+
+Calls to other classes are deliberately not counted: that is the direction the
+analyzer pushes towards. A method that delegates to well-named services in the
+right layers scores low. A method that only hides its logic in private
+helpers does not.
+
 ## The formula
 
 ```text
