@@ -37,7 +37,8 @@ Share(c)  = 1 / (number of methods in the class that call c)
 * Cycles (A → B → A) are cut. Direct recursion is already +1 in `Own`.
 
 Example (in the tests): `A` (own 10) → `B` (own 12) → `C` (own 8)
-→ `B = 12 + 0.75·8 = 18`, `A = 10 + 0.5·18 = 19` → reported on `A`.
+→ seen from `A`: `B = 12 + 0.75·8 = 18`, `A = 10 + 0.5·18 = 19` → reported.
+`B` is also checked on its own: `12 + 0.5·8 = 16` → reported too.
 
 ## Configuration (`.editorconfig` or `.globalconfig`)
 
@@ -60,14 +61,18 @@ dotnet_analyzer_diagnostic.category-WeightedComplexity.max_depth = 10
 dotnet_analyzer_diagnostic.category-WeightedComplexity.divide_by_caller_count = true
 # private | all  (which same-class methods are followed)
 dotnet_analyzer_diagnostic.category-WeightedComplexity.callee_scope = private
-# entry_points | all
-dotnet_analyzer_diagnostic.category-WeightedComplexity.report_on = entry_points
+# all | entry_points
+dotnet_analyzer_diagnostic.category-WeightedComplexity.report_on = all
 ```
 
-`entry_points` reports non-private methods and private methods that nothing in
-the class calls. A private helper that is called is reported through its
-caller. Use `all` if you also want every helper checked on its own (with its
-own callees weighted from depth 1).
+`all` (the default) checks every method, each with its own callees weighted
+from depth 1. A helper that is too complex on its own is flagged, even when
+its weighted share keeps its caller under the threshold. One problem can then
+give two warnings: on the helper and on its caller.
+
+`entry_points` only reports non-private methods and private methods that
+nothing in the class calls. A called private helper only counts through its
+caller, so a single complex helper can go unreported.
 
 For a class split over several files (partial class), the options are read
 from the first file that declares it.
@@ -144,6 +149,9 @@ load itself as an analyzer while it is being compiled, so
 `src/WeightedComplexity.Analyzers.SelfAnalysis` compiles the analyzer's source
 a second time with CCX001 attached. A normal `dotnet build` of the solution
 runs the check; nothing from that project is shipped.
+
+The root `.editorconfig` sets `report_on = all` for the repository's own code,
+so every method stays at or under the threshold.
 
 ### Dev container
 

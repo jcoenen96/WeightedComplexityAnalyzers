@@ -1,0 +1,7 @@
+root = true
+
+[*.cs]
+# CCX001 for this repository's own code (the sample has its own .editorconfig).
+# Every method must stay at or under the threshold, helpers included.
+dotnet_diagnostic.CCX001.severity = warning
+dotnet_analyzer_diagnostic.category-WeightedComplexity.report_on = all

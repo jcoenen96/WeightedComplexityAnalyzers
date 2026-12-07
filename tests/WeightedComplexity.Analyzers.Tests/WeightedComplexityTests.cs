@@ -18,12 +18,19 @@ public class WeightedComplexityTests
     private static string Message(Diagnostic d) =>
         d.GetMessage(System.Globalization.CultureInfo.InvariantCulture);
 
-    [Fact]
-    public async Task Abc_example_reports_19_on_the_entry_point_only()
-    {
-        var diagnostics = await RunAsync(Abc);
+    /// <summary>The one diagnostic reported on <paramref name="method"/>.</summary>
+    private static Diagnostic For(IEnumerable<Diagnostic> diagnostics, string method) =>
+        Assert.Single(diagnostics, d =>
+            Message(d).StartsWith($"'{method}' ", StringComparison.Ordinal)
+        );
 
-        var d = Assert.Single(diagnostics);
+    private static bool IsReported(IEnumerable<Diagnostic> diagnostics, string method) =>
+        diagnostics.Any(d => Message(d).StartsWith($"'{method}' ", StringComparison.Ordinal));
+
+    [Fact]
+    public async Task Abc_example_reports_19_on_A()
+    {
+        var d = For(await RunAsync(Abc), "A");
         Assert.Equal("CCX001", d.Id);
         Assert.Equal(
             "A",
@@ -31,6 +38,40 @@ public class WeightedComplexityTests
         );
         Assert.Contains("weighted cognitive complexity of 19 (threshold 15)", Message(d));
         Assert.Contains("own 10 + B 9 (18 x0.5)", Message(d));
+    }
+
+    [Fact]
+    public async Task By_default_every_method_is_checked_helpers_included()
+    {
+        // B = 12 + 0.5 * 8 = 16 is too complex on its own; C = 8 is fine.
+        var diagnostics = await RunAsync(Abc);
+
+        Assert.Equal(2, diagnostics.Length);
+        Assert.Contains("of 16 (", Message(For(diagnostics, "B")));
+        Assert.False(IsReported(diagnostics, "C"));
+    }
+
+    [Fact]
+    public async Task Report_on_entry_points_only_reports_the_entry_point()
+    {
+        var d = Assert.Single(await RunAsync(Abc, ("report_on", "entry_points")));
+        Assert.Contains("'A' has a weighted cognitive complexity of 19", Message(d));
+    }
+
+    [Fact]
+    public async Task Report_on_entry_points_can_hide_a_complex_helper()
+    {
+        var source = $$"""
+            public class S
+            {
+                public void M(int x) { Helper(x); }
+                private void Helper(int x) { {{Ifs(20)}} }
+            }
+            """;
+
+        // M = 0.5 * 20 = 10: fine. Helper = 20: only seen when every method is checked.
+        Assert.Empty(await RunAsync(source, ("report_on", "entry_points")));
+        Assert.Contains("of 20 (", Message(For(await RunAsync(source), "Helper")));
     }
 
     [Theory]
@@ -56,9 +97,10 @@ public class WeightedComplexityTests
             }
             """;
 
-        var d = Assert.Single(await RunAsync(split));
-        Assert.Contains("'M'", Message(d));
-        Assert.Contains("of 16 (", Message(d)); // 0.5*16 + 0.5*16
+        var diagnostics = await RunAsync(split);
+        Assert.Contains("of 16 (", Message(For(diagnostics, "M"))); // 0.5*16 + 0.5*16
+        Assert.True(IsReported(diagnostics, "Part1"));
+        Assert.True(IsReported(diagnostics, "Part2"));
     }
 
     [Fact]
@@ -140,7 +182,7 @@ public class WeightedComplexityTests
     [Fact]
     public async Task Invalid_option_values_keep_the_defaults()
     {
-        var d = Assert.Single(
+        var d = For(
             await RunAsync(
                 Abc,
                 ("threshold", "-3"),
@@ -150,7 +192,8 @@ public class WeightedComplexityTests
                 ("divide_by_caller_count", "maybe"),
                 ("callee_scope", "public"),
                 ("report_on", " ")
-            )
+            ),
+            "A"
         );
         Assert.Contains("of 19 (threshold 15)", Message(d));
     }
@@ -176,7 +219,7 @@ public class WeightedComplexityTests
     public async Task Flat_weighting_with_discount_decay_1()
     {
         // weights 0.5, 0.5: A = 10 + 0.5 * (12 + 0.5 * 8) = 18
-        var d = Assert.Single(await RunAsync(Abc, ("discount_decay", "1")));
+        var d = For(await RunAsync(Abc, ("discount_decay", "1")), "A");
         Assert.Contains("of 18 (", Message(d));
     }
 
@@ -184,7 +227,7 @@ public class WeightedComplexityTests
     public async Task First_level_discount_is_configurable()
     {
         // discount 0 => helpers count fully: 10 + 12 + 8 = 30
-        var d = Assert.Single(await RunAsync(Abc, ("first_level_discount", "0")));
+        var d = For(await RunAsync(Abc, ("first_level_discount", "0")), "A");
         Assert.Contains("of 30 (", Message(d));
     }
 
@@ -192,7 +235,7 @@ public class WeightedComplexityTests
     public async Task Max_depth_limits_how_far_calls_are_followed()
     {
         // depth 1: A = 10 + 0.5 * 12 = 16
-        var d = Assert.Single(await RunAsync(Abc, ("max_depth", "1")));
+        var d = For(await RunAsync(Abc, ("max_depth", "1")), "A");
         Assert.Contains("of 16 (", Message(d));
     }
 
@@ -227,12 +270,12 @@ public class WeightedComplexityTests
     public async Task Max_depth_all_follows_every_call(string value)
     {
         var source = Chain(14);
-        var limited = Score(Assert.Single(await RunAsync(source, ("threshold", "0")))); // default 10
+        var limited = Score(For(await RunAsync(source, ("threshold", "0")), "M")); // default 10
         var unlimited = Score(
-            Assert.Single(await RunAsync(source, ("threshold", "0"), ("max_depth", value)))
+            For(await RunAsync(source, ("threshold", "0"), ("max_depth", value)), "M")
         );
         var explicit14 = Score(
-            Assert.Single(await RunAsync(source, ("threshold", "0"), ("max_depth", "14")))
+            For(await RunAsync(source, ("threshold", "0"), ("max_depth", "14")), "M")
         );
 
         Assert.True(
@@ -245,7 +288,7 @@ public class WeightedComplexityTests
     [Fact]
     public async Task Max_depth_all_equals_default_for_shallow_classes()
     {
-        var d = Assert.Single(await RunAsync(Abc, ("max_depth", "all")));
+        var d = For(await RunAsync(Abc, ("max_depth", "all")), "A");
         Assert.Contains("of 19 (", Message(d));
     }
 
@@ -269,29 +312,6 @@ public class WeightedComplexityTests
         var diagnostics = await RunAsync(sb.ToString(), ("max_depth", "all"), ("threshold", "0"));
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"took {watch.Elapsed}");
         Assert.Contains(diagnostics, d => Message(d).Contains("'M'"));
-    }
-
-    [Fact]
-    public async Task Report_on_all_also_reports_private_helpers()
-    {
-        var source = $$"""
-            public class S
-            {
-                public void M(int x) { Helper(x); }
-                private void Helper(int x) { {{Ifs(20)}} }
-            }
-            """;
-
-        Assert.Empty(await RunAsync(source, ("threshold", "10"), ("first_level_discount", "0.6"))); // M = 8
-        var d = Assert.Single(
-            await RunAsync(
-                source,
-                ("threshold", "10"),
-                ("first_level_discount", "0.6"),
-                ("report_on", "all")
-            )
-        );
-        Assert.Contains("'Helper'", Message(d));
     }
 
     [Fact]

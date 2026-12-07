@@ -25,5 +25,6 @@ dotnet_analyzer_diagnostic.category-WeightedComplexity.divide_by_caller_count = 
 # private = follow only private methods of the same class ; all = every method of the same class
 dotnet_analyzer_diagnostic.category-WeightedComplexity.callee_scope = private
 
-# entry_points = non-private methods and uncalled private ones ; all = every method
-dotnet_analyzer_diagnostic.category-WeightedComplexity.report_on = entry_points
+# all = every method, helpers included (default) ; entry_points = only non-private methods
+# and private ones nothing calls
+dotnet_analyzer_diagnostic.category-WeightedComplexity.report_on = all

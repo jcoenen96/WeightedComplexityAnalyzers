@@ -43,7 +43,7 @@ internal sealed class WeightedComplexityOptions
 
     public CalleeScope CalleeScope { get; private set; } = CalleeScope.Private;
 
-    public ReportOn ReportOn { get; private set; } = ReportOn.EntryPoints;
+    public ReportOn ReportOn { get; private set; } = ReportOn.All;
 
     /// <summary>Weight of a callee found at the given depth (1 = called directly by the reported method).</summary>
     public double WeightAtDepth(int depth)
