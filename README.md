@@ -13,37 +13,51 @@ warning CCX001: 'Process' has a weighted cognitive complexity of 15.25
 
 ## Why this analyzer exists
 
-The goal is to cut large pieces of code into smaller pieces that each do one
-thing and can be **unit tested** on their own.
+The goal is to make it easier to follow the **SOLID principles** while you
+write code, not only when someone points them out in a review. The analyzer
+pushes towards small classes that each have one job, depend on abstractions
+and can be **unit tested** on their own.
 
 SonarQube's complexity rule looks at one method at a time. The quick way to
 silence it is to move part of the method into a private method of the same
-class. The warning disappears, but nothing got simpler: the logic still lives
-in the same class, still runs as one unit, and the private method still can't
-be tested without going through the public one. The complexity was cut up,
-not reduced.
+class. The warning disappears, but the design didn't change: the class still
+has the same responsibilities, the logic still runs as one unit, and the
+private method still can't be tested without going through the public one.
+The complexity was cut up, not reduced.
 
 CCX001 keeps counting that moved code, so the quick fix no longer works. What
-does lower the score is moving logic **out of the class**, to where it
-belongs:
+does lower the score is moving logic **out of the class**, and that is where
+SOLID comes in:
 
-* **Into the right layer.** Data access goes to a repository, business rules
-  to a service, mapping and validation to their own classes. Each of those
-  can be unit tested in isolation, with the other layers mocked.
-* **Behind a facade service.** When a service coordinates many steps, a
-  facade can orchestrate a few focused services instead of doing all the work
-  itself. The facade stays simple, and each service behind it is small and
-  easy to test.
+* **Single Responsibility.** This is the principle the analyzer enforces
+  most directly. A class that parses, validates, applies business rules and
+  saves the result will score high, however many private helpers it uses.
+  Giving each of those jobs its own class (a repository for data access, a
+  service for business rules, separate classes for mapping and validation)
+  lowers the score, and each class gets exactly one reason to change.
+* **Dependency Inversion.** Calls to other classes are deliberately not
+  counted. A method that delegates to injected services scores low, so the
+  easiest way to satisfy the analyzer is to depend on small interfaces
+  instead of doing the work inline. Those dependencies can be mocked, which
+  is what makes the classes unit testable in isolation.
+* **Interface Segregation.** Small, focused classes lead to small, focused
+  interfaces. A consumer depends only on the service it actually needs, not
+  on one large class that does everything.
+* **Open/Closed.** Behaviour that lives in separate classes behind an
+  interface can be extended by adding a new implementation, instead of
+  adding another branch to a long method that is already hard to follow.
 
-Calls to other classes are deliberately not counted: that is the direction the
-analyzer pushes towards. A method that delegates to well-named services in the
-right layers scores low. A method that only hides its logic in private
-helpers does not.
+When a service coordinates many steps, a **facade** can orchestrate a few
+focused services instead of doing all the work itself. The facade stays
+simple and has one responsibility, coordination, while each service behind
+it is small and easy to test.
 
-Using service and repository layers is of course not mandatory: the analyzer
-doesn't know or check any particular architecture. What it does push towards
-is spreading logic over multiple small classes instead of one large one,
-however you choose to organize those classes.
+The analyzer doesn't check the SOLID principles directly, and it doesn't
+know or enforce any particular architecture: using service and repository
+layers is not mandatory. It measures complexity in a way that makes the
+SOLID route the easiest way to a low score: spreading logic over several
+small classes instead of one large one, however you choose to organize those
+classes.
 
 ## The formula
 
